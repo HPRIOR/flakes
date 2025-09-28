@@ -93,7 +93,6 @@
         packages = with pkgs;
           [
             # Development tools
-            rust-analyzer
             cargo-watch
             cargo-audit
             cargo-deny
@@ -103,6 +102,7 @@
             # Additional tools
             git
           ]
+          ++ [ toolchain ]
           ++ commonArgs.buildInputs;
 
         shellHook = ''
