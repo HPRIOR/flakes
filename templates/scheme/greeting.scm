@@ -1,6 +1,4 @@
-(define-module (greeting)
-  #:export
-  (greeting))
+(provide greeting)
 
 (define (greeting)
   "Hello from sampleapp!")

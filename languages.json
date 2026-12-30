@@ -7,6 +7,6 @@
   "python": "Python with Hatchling and pytest",
   "roc": "Roc application",
   "rust": "Rust library and binary with Crane and Fenix",
-  "scheme": "GNU Guile Scheme",
+  "scheme": "Steel Scheme",
   "zig": "Zig application"
 }

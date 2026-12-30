@@ -1,6 +1,6 @@
 # sampleapp
 
-A GNU Guile Scheme command-line application. The `(greeting)` module supplies a string to the Guile entry point. The test imports the same module through Guile’s load path.
+A Steel Scheme command-line application. The CLI and unit test both import the greeting function from `greeting.scm`.
 
 ## Run and build
 
@@ -14,15 +14,15 @@ nix run
 
 | Command | What it does |
 | --- | --- |
-| `nix build` | Copies the Scheme sources to the Nix store and wraps Guile with `makeWrapper`, setting the module search path and disabling automatic compilation. The executable is available at `result/bin/sampleapp`. |
+| `nix build` | Packages `main.scm` and `greeting.scm` with a wrapper that runs the pinned Steel interpreter. The executable is available at `result/bin/sampleapp`. |
 | `nix run` | Builds as needed and runs the default app, which points to the packaged executable. |
 | `nix develop` | Opens a shell with the tools listed below. |
-| `nix fmt` | Runs treefmt with Schemat for GNU Guile Scheme and nixfmt for Nix files. |
-| `nix flake check` | Runs `guile --no-auto-compile -L . test.scm` during the build and verifies formatting. The formatting check reports differences without editing your files. |
+| `nix fmt` | Runs treefmt with Schemat for Steel Scheme and nixfmt for Nix files. |
+| `nix flake check` | Runs `steel test.scm` during the build and verifies formatting. The formatting check reports differences without editing your files. |
 
 ## Develop locally
 
-The shell provides GNU Guile with `guild` and SRFI-64, guile-lsp-server and Schemat.
+The shell provides Steel 0.8.3, its REPL, `steel-language-server`, Forge and Schemat.
 It also includes Git, nixd, nixfmt and the configured treefmt wrapper.
 With direnv hooked into your shell, run `direnv allow` once to let `.envrc`
 load the same environment whenever you enter the directory.
@@ -30,20 +30,20 @@ load the same environment whenever you enter the directory.
 For a faster edit and test cycle, run these commands inside `nix develop`.
 
 ```sh
-guile -L . main.scm
-guile --no-auto-compile -L . test.scm
-guile -L .
+steel main.scm
+steel test.scm
+steel interactive greeting.scm
 ```
 
-The final command starts a REPL. Enter `(use-modules (greeting))` and then `(greeting)` to try the library. `-L .` adds the project root to the module search path. If you move modules into subdirectories, update the install step in `nix/package.nix` to preserve those paths.
+The final command opens a REPL with the library loaded. Evaluate `(greeting)` to try it. When adding modules, include their files in the install step in `nix/package.nix` so the packaged command can load them.
 
 ## Project layout
 
 | File | Role |
 | --- | --- |
-| [`greeting.scm`](greeting.scm) | Defines the `(greeting)` module and exports `greeting`. |
+| [`greeting.scm`](greeting.scm) | Exports `greeting` with Steel’s `provide` form. |
 | [`main.scm`](main.scm) | Imports the module, displays its value and writes a newline. |
-| [`test.scm`](test.scm) | Uses SRFI-64 and exits unsuccessfully if the assertion fails. |
+| [`test.scm`](test.scm) | Checks the return value and raises an error on failure. |
 
 ## Nix and CI
 

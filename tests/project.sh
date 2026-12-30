@@ -23,7 +23,7 @@ case "$lang" in
   python) tools="python pytest basedpyright ruff" ;;
   roc) tools="roc" ;;
   rust) tools="cargo rust-analyzer cargo-nextest" ;;
-  scheme) tools="guile guile-lsp-server guild" ;;
+  scheme) tools="steel steel-language-server schemat" ;;
   zig) tools="zig zls" ;;
 esac
 nix develop -c bash -ec 'for tool; do command -v "$tool"; done' -- $tools

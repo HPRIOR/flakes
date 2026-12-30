@@ -1,4 +1,3 @@
-(use-modules (greeting))
+(require "greeting.scm")
 
-(display (greeting))
-(newline)
+(displayln (greeting))

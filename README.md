@@ -35,7 +35,7 @@ hyphens. Each Cabal name component needs a letter.
 | python | Hatchling | basedpyright, pytest, Ruff |
 | roc | Roc | roc experimental-lsp, roc repl, roc fmt |
 | rust | Crane and Fenix | rust-analyzer, nextest, Clippy, rustfmt |
-| scheme | GNU Guile | guile-lsp-server, guild, Schemat |
+| scheme | Steel Scheme | steel-language-server, Forge, Schemat |
 | zig | Zig build | ZLS, zig fmt, LLDB |
 
 ## Working in a project
