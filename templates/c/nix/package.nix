@@ -9,6 +9,8 @@ let
     pkgs.cmake
     pkgs.ninja
   ];
+  # Clang-Tidy reads compile_commands.json without running the Nix compiler wrapper.
+  sdkFlag = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "--extra-arg=-isysroot${pkgs.apple-sdk.sdkroot}";
   build = ''
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
     cmake --build build
@@ -45,7 +47,9 @@ in
     test = build + ''exec ctest --test-dir build --output-on-failure "$@"'';
     lint = ''
       cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-      exec ${pkgs.clang-tools}/bin/clang-tidy -p build --checks='clang-analyzer-*,bugprone-*' --warnings-as-errors='*' src/*.c tests/*.c "$@"
+      exec ${pkgs.clang-tools}/bin/clang-tidy -p build ${sdkFlag} \
+        --checks='clang-analyzer-*,bugprone-*' --warnings-as-errors='*' \
+        src/*.c tests/*.c "$@"
     '';
     debug = build + ''exec lldb -- ./build/${name} "$@"'';
     docs = ''
