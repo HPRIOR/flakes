@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sampleapp"
+version = "0.1.0"
+
+[project.scripts]
+sampleapp = "sample_app.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sample_app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

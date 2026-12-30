@@ -1,6 +1,0 @@
-(library
- (name templated)
- (flags ()) 
- (libraries 
-   base 
-   core))

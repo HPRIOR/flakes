@@ -1,115 +1,64 @@
 {
-  description = "Rust development environment with fenix and crane";
-
+  description = "sampleapp CLI";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-
-    fenix = {
-      url = "github:nix-community/fenix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    crane = {
-      url = "github:ipetkov/crane";
-    };
+    treefmt-nix.url = "github:numtide/treefmt-nix";
+    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+    crane.url = "github:ipetkov/crane";
+    fenix.url = "github:nix-community/fenix";
+    fenix.inputs.nixpkgs.follows = "nixpkgs";
   };
-
-  outputs = {
-    self,
-    nixpkgs,
-    flake-utils,
-    fenix,
-    crane,
-  }:
-    flake-utils.lib.eachDefaultSystem (system: let
-      overlays = [
-        fenix.overlays.default
-      ];
-
-      pkgs = import nixpkgs {
-        inherit system overlays;
-      };
-
-      toolchain = pkgs.fenix.fromToolchainFile {
-        file = ./rust-toolchain.toml;
-        sha256 = "sha256-+9FmLhAOezBZCOziO0Qct1NOrfpjNsXxc/8I0c7BdKE=";
-      };
-      craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
-
-      src = craneLib.cleanCargoSource ./.;
-
-      commonArgs = {
-        inherit src;
-        buildInputs = with pkgs;
-          [
-            # Add any system dependencies here
-          ]
-          ++ pkgs.lib.optionals pkgs.stdenv.isDarwin [
-            # macOS specific dependencies
-            pkgs.libiconv
-          ];
-      };
-
-      cargoArtifacts = craneLib.buildDepsOnly commonArgs;
-
-      package = craneLib.buildPackage (commonArgs
-        // {
-          inherit cargoArtifacts;
-          meta = {
-            description = "Rust application";
-            mainProgram = "templated";
+  outputs =
+    inputs@{ self, nixpkgs, ... }:
+    let
+      name = "sampleapp";
+      projects = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          project = import ./nix/package.nix {
+            inherit
+              inputs
+              pkgs
+              name
+              system
+              ;
+            src = ./.;
           };
-        });
-    in {
-      checks = {
-        inherit package;
-
-        clippy = craneLib.cargoClippy (commonArgs
+          fmt = inputs.treefmt-nix.lib.evalModule pkgs (import ./nix/formatter.nix);
+          args = {
+            inherit
+              project
+              pkgs
+              fmt
+              name
+              ;
+          };
+        in
+        {
+          packages = {
+            default = project.package;
+          }
           // {
-            inherit cargoArtifacts;
-            cargoClippyExtraArgs = "--all-targets -- -Wclippy::pedantic -Dclippy::pedantic --deny warnings";
-          });
-
-        fmt = craneLib.cargoFmt {
-          inherit src;
-        };
-
-        tests = craneLib.cargoNextest (commonArgs
-          // {
-            inherit cargoArtifacts;
-          });
-      };
-
-      packages.default = package;
-
-      apps.default = flake-utils.lib.mkApp {
-        drv = package;
-      };
-
-      devShells.default = craneLib.devShell {
-        checks = self.checks.${system};
-
-        packages = with pkgs;
-          [
-            # Development tools
-            cargo-watch
-            cargo-audit
-            cargo-deny
-            cargo-edit
-            cargo-outdated
-
-            # Additional tools
-            git
-          ]
-          ++ [ toolchain ]
-          ++ commonArgs.buildInputs;
-
-        shellHook = ''
-          echo "Rust development environment ready!"
-          echo "Rust version: $(rustc --version)"
-          echo "Cargo version: $(cargo --version)"
-        '';
-      };
-    });
+            ${name} = project.package;
+          };
+          apps.default = {
+            type = "app";
+            program = "${project.package}/bin/${name}";
+          };
+          devShells.default = import ./nix/devshell.nix args;
+          checks = import ./nix/checks.nix args;
+          formatter = fmt.config.build.wrapper;
+        }
+      );
+      collect = key: builtins.mapAttrs (_: p: p.${key}) projects;
+    in
+    {
+      packages = collect "packages";
+      apps = collect "apps";
+      checks = collect "checks";
+      devShells = collect "devShells";
+      formatter = collect "formatter";
+      nixosModules.default = import ./nix/module.nix self;
+    };
 }

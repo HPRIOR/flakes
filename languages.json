@@ -1,0 +1,12 @@
+{
+  "basic": "Minimal Bash application",
+  "c": "C with CMake and Ninja",
+  "clojure": "Clojure with clj-nix",
+  "haskell": "Haskell with Cabal",
+  "ocaml": "OCaml with Dune and opam-nix",
+  "python": "Python with Hatchling and pytest",
+  "roc": "Roc application",
+  "rust": "Rust library and binary with Crane and Fenix",
+  "scheme": "GNU Guile Scheme",
+  "zig": "Zig application"
+}

@@ -1,67 +1,63 @@
 {
-  description = "templated";
-
+  description = "sampleapp CLI";
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
-    flake-utils.url = "github:numtide/flake-utils";
-
-    opam-nix = {
-      url = "github:tweag/opam-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.opam-repository.follows = "opam-repository";
-    };
-
-    opam-repository = {
-      url = "github:ocaml/opam-repository";
-      flake = false; # plain Git repo, not a flake
-    };
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    treefmt-nix.url = "github:numtide/treefmt-nix";
+    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+    opam-nix.url = "github:tweag/opam-nix";
+    opam-nix.inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
   };
-
-  outputs = {
-    self,
-    nixpkgs,
-    opam-nix,
-    flake-utils,
-    ...
-  }: let
-    pname = "templated";
-    ocamlVersion = "5.2.1";
-  in
-    flake-utils.lib.eachDefaultSystem (system:
-      with opam-nix.lib.${system}; let
-        pkgs = nixpkgs.legacyPackages.${system};
-        drv = buildDuneProject {} pname ./templated {
-          ocaml-base-compiler = ocamlVersion;
-          dune = "*"; # ensure dune is present
-          utop = "*"; # REPL (optional)
-          ocaml-lsp-server = "*"; # editor LSP (optional)
-        };
-      in {
-        # ‘nix build .’
-        packages = {
-          ${pname} = drv.${pname};
-          default = drv.${pname};
-        };
-
-        # 'nix run'
-        apps.default = flake-utils.lib.mkApp {
-          drv = drv.${pname};
-        };
-
-        # 'nix flake check'
-        checks.default = drv.${pname};
-
-        # 'nix develop'
-        devShells.default = pkgs.mkShell {
-          # inherit ALL libraries/compilers from our project
-          inputsFrom = [drv.${pname}];
-
-          buildInputs = [
-            pkgs.ocamlformat
-            pkgs.merlin or null
-            drv.ocaml-lsp-server # LSP brought in via opam-nix
-            drv.utop # REPL
-          ];
-        };
-      });
+  outputs =
+    inputs@{ self, nixpkgs, ... }:
+    let
+      name = "sampleapp";
+      projects = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          project = import ./nix/package.nix {
+            inherit
+              inputs
+              pkgs
+              name
+              system
+              ;
+            src = ./.;
+          };
+          fmt = inputs.treefmt-nix.lib.evalModule pkgs (import ./nix/formatter.nix);
+          args = {
+            inherit
+              project
+              pkgs
+              fmt
+              name
+              ;
+          };
+        in
+        {
+          packages = {
+            default = project.package;
+          }
+          // {
+            ${name} = project.package;
+          };
+          apps.default = {
+            type = "app";
+            program = "${project.package}/bin/${name}";
+          };
+          devShells.default = import ./nix/devshell.nix args;
+          checks = import ./nix/checks.nix args;
+          formatter = fmt.config.build.wrapper;
+        }
+      );
+      collect = key: builtins.mapAttrs (_: p: p.${key}) projects;
+    in
+    {
+      packages = collect "packages";
+      apps = collect "apps";
+      checks = collect "checks";
+      devShells = collect "devShells";
+      formatter = collect "formatter";
+      nixosModules.default = import ./nix/module.nix self;
+    };
 }

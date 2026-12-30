@@ -1,0 +1,62 @@
+{
+  description = "sampleapp CLI";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    treefmt-nix.url = "github:numtide/treefmt-nix";
+    treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
+    clj-nix.url = "github:jlesquembre/clj-nix";
+  };
+  outputs =
+    inputs@{ self, nixpkgs, ... }:
+    let
+      name = "sampleapp";
+      projects = nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-darwin" ] (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          project = import ./nix/package.nix {
+            inherit
+              inputs
+              pkgs
+              name
+              system
+              ;
+            src = ./.;
+          };
+          fmt = inputs.treefmt-nix.lib.evalModule pkgs (import ./nix/formatter.nix);
+          args = {
+            inherit
+              project
+              pkgs
+              fmt
+              name
+              ;
+          };
+        in
+        {
+          packages = {
+            default = project.package;
+          }
+          // {
+            ${name} = project.package;
+          };
+          apps.default = {
+            type = "app";
+            program = "${project.package}/bin/${name}";
+          };
+          devShells.default = import ./nix/devshell.nix args;
+          checks = import ./nix/checks.nix args;
+          formatter = fmt.config.build.wrapper;
+        }
+      );
+      collect = key: builtins.mapAttrs (_: p: p.${key}) projects;
+    in
+    {
+      packages = collect "packages";
+      apps = collect "apps";
+      checks = collect "checks";
+      devShells = collect "devShells";
+      formatter = collect "formatter";
+      nixosModules.default = import ./nix/module.nix self;
+    };
+}

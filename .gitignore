@@ -1,3 +1,6 @@
-**/*/.direnv
-**/flake.lock
+.direnv/
 result
+result-*
+__pycache__/
+/templates/minimal/
+/templates/ocaml/templated/
