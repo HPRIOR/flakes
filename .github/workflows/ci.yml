@@ -30,7 +30,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        target: ${{ fromJSON(needs.changes.outputs.targets) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
@@ -38,9 +37,7 @@ jobs:
       - uses: DeterminateSystems/magic-nix-cache-action@7a757cab7ee1211f45fdf169aa82f04b7296e697
         with:
           use-flakehub: false
-      - if: matrix.target == 'initializer'
-        run: nix flake check -L --no-update-lock-file
-      - if: matrix.target != 'initializer'
+      - name: Test selected targets
         env:
-          LANGUAGE: ${{ matrix.target }}
-        run: bash tests/project.sh "$LANGUAGE"
+          TARGETS: ${{ needs.changes.outputs.targets }}
+        run: python3 tests/run_ci.py

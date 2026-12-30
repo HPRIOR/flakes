@@ -118,8 +118,10 @@ opam-nix's Nixpkgs separately for opam2json compatibility.
 
 Stage changes, then run `nix flake check` for the CLI tests and
 `bash tests/project.sh rust` for a generated project. CI checks shared files
-once and runs the initializer tests once on each platform. Changes under
+once, then uses one build runner each for Linux and macOS. Each runner tests
+the initializer and selected languages in sequence, continues after failures,
+and reports all failed targets at the end. Changes under
 `templates/<lang>/` or `src/inputs/<lang>` select just those languages on
 Linux and macOS. Shared changes or an unavailable comparison run all languages.
 Markdown and `docs/` changes alone skip the Nix jobs. Run `python3 tests/test_ci.py`
-to test matrix selection.
+to test target selection and execution.
