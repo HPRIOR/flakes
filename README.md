@@ -108,7 +108,7 @@ maintained alongside its project so it can describe the actual tools, tests
 and source files. Run `python3 src/sync.py` to refresh
 the standalone copies. Keep the example identifiers `sampleapp`, `sample_app`
 and `sample-app` for substitution. Register new languages in `languages.json`
-and the CI matrix.
+and add their tool checks to `tests/project.sh`.
 
 Run `nix flake update` in the root or individual templates and commit the
 tested locks. Keep the Rust toolchain hash aligned with rust-toolchain.toml.
@@ -117,5 +117,9 @@ Regenerate deps-lock.json after changing deps.edn with
 opam-nix's Nixpkgs separately for opam2json compatibility.
 
 Stage changes, then run `nix flake check` for the CLI tests and
-`bash tests/project.sh rust` for a generated project. CI runs this test for
-each language on both supported platforms.
+`bash tests/project.sh rust` for a generated project. CI checks shared files
+once and runs the initializer tests once on each platform. Changes under
+`templates/<lang>/` or `src/inputs/<lang>` select just those languages on
+Linux and macOS. Shared changes or an unavailable comparison run all languages.
+Markdown and `docs/` changes alone skip the Nix jobs. Run `python3 tests/test_ci.py`
+to test matrix selection.

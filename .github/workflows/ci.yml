@@ -3,12 +3,34 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  changes:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.select.outputs.targets }}
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          fetch-depth: 0
+      - run: python3 tests/test_ci.py
+      - id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 tests/ci_targets.py >> "$GITHUB_OUTPUT"
+      - run: |
+          python3 src/sync.py
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard templates)"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.targets != '[]'
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        lang: [basic, c, clojure, haskell, ocaml, python, roc, rust, scheme, zig]
+        target: ${{ fromJSON(needs.changes.outputs.targets) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
@@ -16,6 +38,9 @@ jobs:
       - uses: DeterminateSystems/magic-nix-cache-action@7a757cab7ee1211f45fdf169aa82f04b7296e697
         with:
           use-flakehub: false
-      - run: python3 src/sync.py && git diff --exit-code
-      - run: nix flake check -L --no-update-lock-file
-      - run: bash tests/project.sh ${{ matrix.lang }}
+      - if: matrix.target == 'initializer'
+        run: nix flake check -L --no-update-lock-file
+      - if: matrix.target != 'initializer'
+        env:
+          LANGUAGE: ${{ matrix.target }}
+        run: bash tests/project.sh "$LANGUAGE"
