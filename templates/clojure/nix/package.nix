@@ -5,7 +5,7 @@
   src,
   ...
 }:
-{
+let
   package = inputs.clj-nix.lib.mkCljApp {
     inherit pkgs;
     modules = [
@@ -16,6 +16,32 @@
       }
     ];
   };
+  # Resolve with the application's locked Maven and Git cache. Keep source
+  # paths relative so Java reads the working tree during development.
+  cache = package.deps-cache;
+  classpath =
+    pkgs.runCommand "clojure-classpath"
+      {
+        nativeBuildInputs = [ pkgs.clojure ];
+      }
+      ''
+        cp ${../deps.edn} deps.edn
+        export HOME="${cache}" JAVA_TOOL_OPTIONS="-Duser.home=${cache}"
+        export CLJ_CONFIG="$HOME/.clojure" GITLIBS="$HOME/.gitlibs" CLJ_CACHE="$TMPDIR/cp"
+        clojure -Srepro -Spath > "$out"
+      '';
+  cp = ''"test:$(cat ${classpath})"'';
+  clj = "java -cp ${cp} clojure.main";
+  cljPkgs = pkgs.extend inputs.clj-nix.overlays.default;
+in
+{
+  inherit package;
+  files = [
+    ../deps.edn
+    ../deps-lock.json
+    ../src
+    ../test
+  ];
   inputsFrom = [ ];
   tools = with pkgs; [
     jdk
@@ -23,11 +49,17 @@
     clojure-lsp
     clj-kondo
     cljfmt
+    rlwrap
   ];
-  checks.tests = pkgs.runCommand "clojure-tests" { } ''
-    cd ${src}
-    ${pkgs.clj-kondo}/bin/clj-kondo --lint src test
-    ${pkgs.jdk}/bin/java -cp "src:test:${pkgs.clojure}/libexec/*" clojure.main -m sample-app.core-test
-    touch "$out"
-  '';
+  testInputs = [ pkgs.jdk ];
+  lintInputs = [ pkgs.clj-kondo ];
+  watchExtensions = "clj,cljc,edn";
+  tasks = {
+    test = ''exec ${clj} -m sample-app.core-test "$@"'';
+    lint = ''exec clj-kondo --lint src test "$@"'';
+    debug = ''exec jdb -classpath ${cp} clojure.main -m sample-app.cli "$@"'';
+    repl = ''exec rlwrap ${clj} -r "$@"'';
+    lock = ''exec ${cljPkgs.deps-lock}/bin/deps-lock "$@"'';
+    clean = "rm -rf -- .cpcache .clj-kondo/.cache";
+  };
 }

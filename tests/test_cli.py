@@ -45,6 +45,7 @@ class Initializer(unittest.TestCase):
                     ".github/workflows/ci.yml",
                     ".github/rulesets/main.json",
                     "nix/module.nix",
+                    "nix/apps.nix",
                 ]:
                     self.assertIn(path, files)
                 for path in files:

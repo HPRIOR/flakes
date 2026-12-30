@@ -18,25 +18,44 @@ nix run
 | `nix run` | Builds as needed and runs the default app, which points to the packaged executable. |
 | `nix develop` | Opens a shell with the tools listed below. |
 | `nix fmt` | Runs treefmt with Ruff’s Python formatter for Python and nixfmt for Nix files. |
-| `nix flake check` | Checks the package including pytest, runs `ruff check` and verifies formatting. The formatting check reports differences without editing your files. |
+| `nix flake check` | Builds the package and task wrappers, runs the tests and a smoke check, and verifies formatting, code and workflows. |
 
 ## Develop locally
 
+Run these commands from the project root. Each one enters the pinned
+development environment automatically. Pass test options after `--`.
+The watcher keeps the shell open between runs. Restart it after changing
+the toolchain or dependency pins.
+
+| Command | What it does |
+| --- | --- |
+| `nix run .#test` | Run pytest. |
+| `nix run .#watch` | Run tests now and after edits. Stop with Ctrl+C. |
+| `nix run .#lint` | Run Ruff on source and tests. |
+| `nix run .#debug` | Step through the CLI with pdb. Use `n` to advance and `c` to continue. |
+| `nix run .#types` | Check source and tests with basedpyright in strict mode. |
+| `nix run .#repl` | Open Python with `sample_app` imported. |
+| `nix run .#docs` | Read the module documentation with pydoc. |
+| `nix run .#coverage` | Run pytest under coverage.py and list missed lines. |
+| `nix run .#clean` | Remove build products, pytest and Ruff caches and coverage data. |
+
 The shell provides Python 3 with pytest, build and Hatchling, plus basedpyright and Ruff.
-It also includes Git, nixd, nixfmt and the configured treefmt wrapper.
+It also includes debugpy and coverage.py.
+Shared tools include Git, nixd, nixfmt, treefmt, watchexec, statix, deadnix,
+actionlint, ShellCheck and typos.
 With direnv hooked into your shell, run `direnv allow` once to let `.envrc`
 load the same environment whenever you enter the directory.
 
-For a faster edit and test cycle, run these commands inside `nix develop`.
+You can also run the native commands inside `nix develop`.
 
 ```sh
-PYTHONPATH=src python -c 'from sample_app.cli import main; main()'
+PYTHONPATH=src python -m sample_app.cli
 python -m pytest
 ruff check .
 python -m build --no-isolation --wheel
 ```
 
-The starter has no third-party runtime dependencies. Declare application dependencies in `pyproject.toml` and supply matching Python packages to the Nix build and development shell in `nix/package.nix`. The shell provides the tools. Use `nix run` to run the packaged entry point.
+The starter has no third-party runtime dependencies. Declare application dependencies in `pyproject.toml` and add the matching Nix packages to `dependencies` in `nix/package.nix`. The shell and build share this list. Use `nix run` to run the packaged entry point.
 
 ## Project layout
 
@@ -56,8 +75,16 @@ in [`nix/package.nix`](nix/package.nix). The shell adds shared tools in
 combines the package and project checks with the formatting rules from
 [`nix/formatter.nix`](nix/formatter.nix).
 
-Stage new files with `git add` so Nix sees them. `flake.lock` pins Nix inputs,
-including Nixpkgs and treefmt-nix. To refresh them, run `nix flake update`,
+The `files` list in [`nix/package.nix`](nix/package.nix) limits build inputs
+so README edits leave the package cached. Extend it for new source directories
+or assets. Stage new files with `git add` so Nix sees them.
+
+`nix flake check` runs pytest, Ruff and strict basedpyright.
+It also runs statix, deadnix and actionlint. Use `nix flake show` to see
+the available checks and apps.
+
+`flake.lock` pins Nix inputs, including Nixpkgs and treefmt-nix.
+To refresh them, run `nix flake update`,
 review the lockfile changes and run the same commands as CI before committing.
 
 On pushes and pull requests, [GitHub Actions](.github/workflows/ci.yml) checks

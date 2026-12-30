@@ -1,9 +1,9 @@
 {
   inputs,
   pkgs,
+  name,
   src,
   system,
-  ...
 }:
 let
   toolchain = inputs.fenix.packages.${system}.fromToolchainFile {
@@ -12,19 +12,20 @@ let
   };
   crane = (inputs.crane.mkLib pkgs).overrideToolchain toolchain;
   base = {
-    src = crane.cleanCargoSource src;
+    inherit src;
   };
   args = base // {
     cargoArtifacts = crane.buildDepsOnly base;
   };
+  clippyFlags = "--all-targets -- -D warnings -D clippy::pedantic";
 in
 {
+  inherit toolchain;
+  files = [ (crane.fileset.commonCargoSources ../.) ];
   package = crane.buildPackage args;
   checks = {
     tests = crane.cargoNextest args;
-    clippy = crane.cargoClippy (
-      args // { cargoClippyExtraArgs = "--all-targets -- -D warnings -D clippy::pedantic"; }
-    );
+    lint = crane.cargoClippy (args // { cargoClippyExtraArgs = clippyFlags; });
   };
   inputsFrom = [ ];
   tools = with pkgs; [
@@ -34,5 +35,20 @@ in
     cargo-edit
     cargo-audit
     cargo-deny
+    cargo-expand
+    cargo-llvm-cov
+    lldb
   ];
+  watchExtensions = "rs,toml,lock";
+  tasks = {
+    test = ''exec cargo-nextest nextest run --locked "$@"'';
+    lint = ''exec cargo clippy --locked "$@" ${clippyFlags}'';
+    debug = ''
+      cargo build --locked
+      exec lldb -- ./target/debug/${name} "$@"
+    '';
+    docs = ''exec cargo doc --locked --no-deps "$@"'';
+    coverage = ''exec cargo-llvm-cov llvm-cov --locked "$@"'';
+    clean = "exec cargo clean";
+  };
 }

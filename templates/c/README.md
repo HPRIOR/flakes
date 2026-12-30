@@ -18,16 +18,33 @@ nix run
 | `nix run` | Builds as needed and runs the default app, which points to the packaged executable. |
 | `nix develop` | Opens a shell with the tools listed below. |
 | `nix fmt` | Runs treefmt with clang-format for C and nixfmt for Nix files. |
-| `nix flake check` | Runs the CTest suite during the package build and verifies formatting. The formatting check reports differences without editing your files. |
+| `nix flake check` | Builds the package and task wrappers, runs the tests and a smoke check, and verifies formatting, code and workflows. |
 
 ## Develop locally
 
+Run these commands from the project root. Each one enters the pinned
+development environment automatically. Pass test options after `--`.
+The watcher keeps the shell open between runs. Restart it after changing
+the toolchain or dependency pins.
+
+| Command | What it does |
+| --- | --- |
+| `nix run .#test` | Run CMake, Ninja and CTest. |
+| `nix run .#watch` | Run tests now and after edits. Stop with Ctrl+C. |
+| `nix run .#lint` | Run Clang-Tidy with analyzer and bugprone checks promoted to errors. |
+| `nix run .#debug` | Build with debug symbols and open LLDB. Use `breakpoint set -n greeting` and `run`. |
+| `nix run .#docs` | Write Doxygen HTML to `build/html`. |
+| `nix run .#coverage` | Run an instrumented Clang build and report line coverage with gcovr. |
+| `nix run .#clean` | Remove the local `build/` directory. |
+
 The shell provides the C toolchain, CMake, Ninja, Clang, clang-tools (including clangd, clang-format and clang-tidy) and LLDB.
-It also includes Git, nixd, nixfmt and the configured treefmt wrapper.
+It also includes Doxygen, gcovr and LLVM.
+Shared tools include Git, nixd, nixfmt, treefmt, watchexec, statix, deadnix,
+actionlint, ShellCheck and typos.
 With direnv hooked into your shell, run `direnv allow` once to let `.envrc`
 load the same environment whenever you enter the directory.
 
-For a faster edit and test cycle, run these commands inside `nix develop`.
+You can also run the native commands inside `nix develop`.
 
 ```sh
 cmake -S . -B build -G Ninja
@@ -57,8 +74,16 @@ in [`nix/package.nix`](nix/package.nix). The shell adds shared tools in
 combines the package and project checks with the formatting rules from
 [`nix/formatter.nix`](nix/formatter.nix).
 
-Stage new files with `git add` so Nix sees them. `flake.lock` pins Nix inputs,
-including Nixpkgs and treefmt-nix. To refresh them, run `nix flake update`,
+The `files` list in [`nix/package.nix`](nix/package.nix) limits build inputs
+so README edits leave the package cached. Extend it for new source directories
+or assets. Stage new files with `git add` so Nix sees them.
+
+`nix flake check` runs the tests and language checks above.
+It also runs statix, deadnix and actionlint. Use `nix flake show` to see
+the available checks and apps.
+
+`flake.lock` pins Nix inputs, including Nixpkgs and treefmt-nix.
+To refresh them, run `nix flake update`,
 review the lockfile changes and run the same commands as CI before committing.
 
 On pushes and pull requests, [GitHub Actions](.github/workflows/ci.yml) checks

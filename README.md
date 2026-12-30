@@ -9,8 +9,9 @@ nix profile install github:HPRIOR/flakes#init-proj
 init-proj --list
 init-proj --lang ocaml --name project_name
 cd project_name
-direnv allow
 nix run
+nix run .#test
+nix run .#watch
 ```
 
 For a single invocation, use
@@ -44,15 +45,50 @@ Each starter keeps its greeting in a library or module. The CLI prints the
 result, and the unit test calls the library directly. Rust also has a separate
 integration test in `tests/hello_world.rs`.
 
-For example, in OCaml, edit `lib/greeting.ml` for the application logic,
-`bin/main.ml` for the command and `test/test_greeting.ml` for the Alcotest
-suite. Run `dune runtest` in the development shell or `nix flake check`.
+Use the same commands from the root of any generated project. The first
+invocation can download dependencies. Run `nix flake show` to list the apps.
 
-Use `nix develop` or enable the direnv shell hook and run `direnv allow`.
-The first build or shell may download dependencies. Run `nix build` to produce
-`result/bin/<name>`, `nix run` to execute it, `nix fmt` to format and
-`nix flake check` to test. Stage new files before building.
-Pushes and pull requests run on Linux and macOS with Magic Nix Cache.
+| Command | Purpose |
+| --- | --- |
+| `nix run` | Run the packaged command |
+| `nix build` | Install it under `result/bin/<name>` |
+| `nix develop` | Open the full toolchain, including debugging tools |
+| `nix run .#test` | Run the native tests against local edits |
+| `nix run .#watch` | Run tests immediately and again on source changes |
+| `nix run .#lint` | Run the language checks below |
+| `nix run .#debug` | Open the debugger or inspect execution |
+| `nix fmt` | Format Nix and language files |
+| `nix flake check` | Build and validate the project using its locked inputs |
+
+The named apps use `nix develop -c` internally, so no shell setup is required.
+The watcher enters the shell once and reuses native build caches. Restart it
+after changing toolchain or dependency pins. Pass test arguments after `--`,
+for example `nix run .#test -- -k greeting` in Python. To work with the
+underlying tools directly, use `nix develop` or `direnv allow`.
+
+| Template | Language checks | Debugging | Additional apps |
+| --- | --- | --- | --- |
+| basic | ShellCheck | Bash trace | repl |
+| c | Clang-Tidy | LLDB | coverage, docs, clean |
+| clojure | clj-kondo | JDB | repl, lock, clean |
+| haskell | HLint | GHCi | repl, coverage, docs, clean |
+| ocaml | Dune `@check` | ocamldebug | repl, docs, clean |
+| python | Ruff and a separate strict basedpyright check | pdb | types, repl, coverage, docs, clean |
+| roc | `roc check` | LLDB | repl, clean |
+| rust | Clippy | LLDB | coverage, docs, clean |
+| scheme | Steel AST expansion | Steel bytecode dump | repl, docs, clean |
+| zig | `zig ast-check` | LLDB | docs, clean |
+
+`nix flake check` builds the package and app wrappers, runs the test suite
+and language checks, starts the installed executable outside the source tree,
+checks formatting, and runs statix, deadnix and actionlint. Tests run during
+packaging where the builder supports it. GitHub Actions runs the checks on
+Linux and macOS with Magic Nix Cache.
+
+Stage new files with `git add` so Nix sees them. The `files` list in
+`nix/package.nix` selects build inputs. Add new source roots, assets and
+build configuration there as needed. Editing a README or workflow leaves
+the package cached.
 
 Import a generated flake input into a NixOS configuration as follows.
 
@@ -110,15 +146,26 @@ the standalone copies. Keep the example identifiers `sampleapp`, `sample_app`
 and `sample-app` for substitution. Register new languages in `languages.json`
 and add their tool checks to `tests/project.sh`.
 
-Run `nix flake update` in the root or individual templates and commit the
-tested locks. Keep the Rust toolchain hash aligned with rust-toolchain.toml.
-Regenerate deps-lock.json after changing deps.edn with
-`nix run github:jlesquembre/clj-nix#deps-lock`. The OCaml template pins
-opam-nix's Nixpkgs separately for opam2json compatibility.
+Define the native commands, watched extensions and source files in each
+`nix/package.nix`. The shared `nix/apps.nix` exposes the commands and
+`nix/checks.nix` reuses the scripts for sandboxed checks. Use `testInputs`
+when the package builder does not run tests, and `lintInputs` for the
+language checker. A project can supply specialized checks, as Rust does
+to reuse Crane's dependency artifacts.
 
-Stage changes, then run `nix flake check` for the CLI tests and
-`bash tests/project.sh rust` for a generated project. CI checks shared files
-once, then uses one build runner each for Linux and macOS. Each runner tests
+Run `nix flake update` at the root and then `python3 src/sync.py` to share
+the direct Nixpkgs and treefmt-nix pins across all templates. Update
+language-specific inputs in their own template and commit the tested locks.
+Generated projects keep their own independent lockfiles. Keep the Rust
+toolchain hash aligned with `rust-toolchain.toml`. In Clojure, regenerate
+`deps-lock.json` after changing `deps.edn` with `nix run .#lock`. The OCaml
+template pins opam-nix's Nixpkgs separately for opam2json compatibility.
+
+Stage changes, then run `nix fmt` and `nix flake check` for the initializer,
+formatting and repository checks. Run `bash tests/project.sh rust` to exercise
+both creation paths, native apps, tooling and README cache stability.
+CI checks shared files once, then uses one build runner each for Linux and
+macOS. Each runner tests
 the initializer and selected languages in sequence, continues after failures,
 and reports all failed targets at the end. Changes under
 `templates/<lang>/` or `src/inputs/<lang>` select just those languages on

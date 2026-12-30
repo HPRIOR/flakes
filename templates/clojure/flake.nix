@@ -14,21 +14,37 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions project.files;
+          };
           project = import ./nix/package.nix {
             inherit
               inputs
               pkgs
               name
               system
+              src
               ;
-            src = ./.;
           };
-          fmt = inputs.treefmt-nix.lib.evalModule pkgs (import ./nix/formatter.nix);
+          fmt = inputs.treefmt-nix.lib.evalModule pkgs (import ./nix/formatter.nix { inherit pkgs project; });
+          scripts = builtins.mapAttrs (
+            task: text:
+            pkgs.lib.getExe (
+              pkgs.writeShellApplication {
+                name = "project-${task}";
+                inherit text;
+              }
+            )
+          ) project.tasks;
+          apps = import ./nix/apps.nix args;
           args = {
             inherit
               project
               pkgs
               fmt
+              scripts
+              src
               name
               ;
           };
@@ -40,12 +56,9 @@
           // {
             ${name} = project.package;
           };
-          apps.default = {
-            type = "app";
-            program = "${project.package}/bin/${name}";
-          };
+          inherit apps;
           devShells.default = import ./nix/devshell.nix args;
-          checks = import ./nix/checks.nix args;
+          checks = import ./nix/checks.nix (args // { inherit apps; });
           formatter = fmt.config.build.wrapper;
         }
       );
