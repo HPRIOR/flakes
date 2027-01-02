@@ -88,7 +88,7 @@ def main(templates, registry, *argv):
         parser.exit(1, f"init-proj: {error}\n")
     print(
         f"Created {args.name} on main with files staged.\n"
-        f"  cd {args.name}\n  direnv allow\n  nix build\n  nix run\n  nix flake check"
+        f"  cd {args.name}\n  direnv allow\n  nix build\n  nix run\n  nix run .#test\n  nix flake check"
     )
 
 

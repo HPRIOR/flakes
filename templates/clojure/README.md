@@ -18,16 +18,33 @@ nix run
 | `nix run` | Builds as needed and runs the default app, which points to the packaged executable. |
 | `nix develop` | Opens a shell with the tools listed below. |
 | `nix fmt` | Runs treefmt with cljfmt for Clojure and nixfmt for Nix files. |
-| `nix flake check` | Runs clj-kondo over `src` and `test`, invokes `sample-app.core-test` via `clojure.main` and checks the build and formatting. The formatting check reports differences without editing your files. |
+| `nix flake check` | Builds the package and task wrappers, runs the tests and a smoke check, and verifies formatting, code and workflows. |
 
 ## Develop locally
 
+Run these commands from the project root. Each one enters the pinned
+development environment automatically. Pass test options after `--`.
+The watcher keeps the shell open between runs. Restart it after changing
+the toolchain or dependency pins.
+
+| Command | What it does |
+| --- | --- |
+| `nix run .#test` | Run clojure.test on the locked classpath. |
+| `nix run .#watch` | Run tests now and after edits. Stop with Ctrl+C. |
+| `nix run .#lint` | Run clj-kondo on source and tests. |
+| `nix run .#debug` | Open JDB with the CLI entry point. Type `run` to start it. |
+| `nix run .#lock` | Refresh `deps-lock.json` with the pinned clj-nix tool. |
+| `nix run .#repl` | Start Clojure with the same classpath as the tests. |
+| `nix run .#clean` | Remove local Clojure and clj-kondo caches. |
+
 The shell provides a JDK, Clojure CLI, clojure-lsp, clj-kondo and cljfmt.
-It also includes Git, nixd, nixfmt and the configured treefmt wrapper.
+It also includes JDB and rlwrap.
+Shared tools include Git, nixd, nixfmt, treefmt, watchexec, statix, deadnix,
+actionlint, ShellCheck and typos.
 With direnv hooked into your shell, run `direnv allow` once to let `.envrc`
 load the same environment whenever you enter the directory.
 
-For a faster edit and test cycle, run these commands inside `nix develop`.
+You can also run the native commands inside `nix develop`.
 
 ```sh
 clojure -M -m sample-app.cli
@@ -35,7 +52,9 @@ clojure -Sdeps '{:paths ["src" "test"]}' -M -m sample-app.core-test
 clj-kondo --lint src test
 ```
 
-After editing `deps.edn`, run `nix run github:jlesquembre/clj-nix#deps-lock` and commit the updated `deps-lock.json`. The Nix test command currently uses `src`, `test` and the jars bundled with the Clojure CLI. Extend its classpath in `nix/package.nix` when tests need external libraries.
+After editing `deps.edn`, run `nix run .#lock` and commit `deps-lock.json`.
+The Nix test, debug and REPL commands use the package’s locked Maven and
+Git cache. Direct Clojure CLI commands can use your personal dependency cache.
 
 ## Project layout
 
@@ -56,8 +75,16 @@ in [`nix/package.nix`](nix/package.nix). The shell adds shared tools in
 combines the package and project checks with the formatting rules from
 [`nix/formatter.nix`](nix/formatter.nix).
 
-Stage new files with `git add` so Nix sees them. `flake.lock` pins Nix inputs,
-including Nixpkgs and treefmt-nix. To refresh them, run `nix flake update`,
+The `files` list in [`nix/package.nix`](nix/package.nix) limits build inputs
+so README edits leave the package cached. Extend it for new source directories
+or assets. Stage new files with `git add` so Nix sees them.
+
+`nix flake check` runs the tests and language checks above.
+It also runs statix, deadnix and actionlint. Use `nix flake show` to see
+the available checks and apps.
+
+`flake.lock` pins Nix inputs, including Nixpkgs and treefmt-nix.
+To refresh them, run `nix flake update`,
 review the lockfile changes and run the same commands as CI before committing.
 
 On pushes and pull requests, [GitHub Actions](.github/workflows/ci.yml) checks
